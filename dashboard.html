@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Dashboard de Agenda Prequirúrgica - Hospital Universitario UNCuyo. Seguimiento de pacientes con semáforo de estado.">
+  <title>Dashboard — Agenda Prequirúrgica HU</title>
+
+  <!-- Tailwind CSS v3 (Play CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'hu-blue': '#003764',
+            'hu-blue-light': '#004d8a',
+            'hu-blue-dark': '#002244',
+            'hu-gold': '#c7a36e',
+            'hu-gold-light': '#d4b98a',
+            'hu-gold-dark': '#b08a52',
+            'hu-gray': '#59595b',
+          },
+          fontFamily: {
+            'inter': ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Favicon -->
+  <link rel="icon" href="proyectimages-main/proyectimages-main/favicon_color.png" type="image/png">
+</head>
+<body class="font-inter bg-[#f0f4f8] min-h-screen">
+
+  <!-- ====== NAVBAR ====== -->
+  <nav class="navbar-hu sticky top-0 z-50">
+    <div class="max-w-[1440px] mx-auto px-4 md:px-6">
+      <div class="flex items-center justify-between h-16">
+        <!-- Left: Logo + Title -->
+        <div class="flex items-center gap-3">
+          <img src="proyectimages-main/proyectimages-main/Logo HU Blanco.svg" alt="Hospital Universitario" class="h-9">
+          <div class="hidden sm:block h-8 w-px bg-white/15"></div>
+          <div class="hidden sm:block">
+            <h1 class="text-white font-semibold text-sm leading-tight">Agenda Prequirúrgica</h1>
+            <p class="text-white/40 text-xs">Sistema de gestión</p>
+          </div>
+        </div>
+
+        <!-- Right: User info + Logout -->
+        <div class="flex items-center gap-4">
+          <div class="hidden md:flex items-center gap-3 bg-white/8 rounded-lg px-3 py-2 border border-white/10">
+            <div class="w-8 h-8 rounded-full bg-hu-gold/20 flex items-center justify-center">
+              <i class="bi bi-person-fill text-hu-gold text-sm"></i>
+            </div>
+            <div>
+              <p class="text-white text-xs font-medium" id="navUserName">—</p>
+              <p class="text-white/40 text-[10px]" id="navUserRole">—</p>
+            </div>
+          </div>
+          <button id="logoutBtn" class="text-white/50 hover:text-white transition-colors p-2 rounded-lg hover:bg-white/10" title="Cerrar sesión">
+            <i class="bi bi-box-arrow-right text-lg"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ====== MAIN CONTENT ====== -->
+  <main class="max-w-[1440px] mx-auto px-4 md:px-6 py-6">
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 animate-fade-in-up" id="summaryCards">
+      <!-- Filled by JS -->
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex items-center gap-1 mb-6 border-b border-gray-200">
+      <button class="tab-hu active" data-tab="agenda" id="tabAgenda">
+        <i class="bi bi-calendar3 mr-1.5"></i>Agenda Prequirúrgica
+      </button>
+      <button class="tab-hu relative" data-tab="pendientes" id="tabPendientes">
+        <i class="bi bi-inbox mr-1.5"></i>Pendientes de Revisión
+        <span class="absolute -top-1 -right-1 bg-amber-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center" id="pendingBadgeTab">0</span>
+      </button>
+    </div>
+
+    <!-- ====== TAB: AGENDA ====== -->
+    <div id="agendaTab">
+      <!-- Filter Bar -->
+      <div class="filter-bar p-4 mb-6 animate-fade-in-up">
+        <div class="flex flex-col lg:flex-row gap-3 items-start lg:items-end">
+          <!-- Date range -->
+          <div class="flex gap-2 items-end">
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Desde</label>
+              <input type="date" id="filterDateFrom" class="filter-input text-sm">
+            </div>
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Hasta</label>
+              <input type="date" id="filterDateTo" class="filter-input text-sm">
+            </div>
+          </div>
+
+          <!-- Status filter -->
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Estado</label>
+            <select id="filterStatus" class="filter-input text-sm pr-8">
+              <option value="all">Todos los estados</option>
+              <option value="red">🔴 Crítico</option>
+              <option value="yellow">🟡 En progreso</option>
+              <option value="green">🟢 Listo</option>
+            </select>
+          </div>
+
+          <!-- Surgeon filter -->
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Cirujano</label>
+            <select id="filterSurgeon" class="filter-input text-sm pr-8">
+              <option value="all">Todos los cirujanos</option>
+            </select>
+          </div>
+
+          <!-- Search -->
+          <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs text-hu-gray font-medium mb-1">Buscar paciente</label>
+            <div class="relative">
+              <i class="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+              <input type="text" id="filterSearch" placeholder="Nombre o apellido..." class="filter-input text-sm w-full pl-9">
+            </div>
+          </div>
+
+          <!-- New surgery button -->
+          <button id="btnNewSurgery" class="btn-hu-primary flex items-center gap-2 whitespace-nowrap shrink-0">
+            <i class="bi bi-plus-lg"></i>
+            <span class="hidden sm:inline">Nueva cirugía</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="table-hu overflow-x-auto" id="tableContainer">
+        <table class="w-full" id="patientsTable">
+          <thead>
+            <tr>
+              <th class="text-left">Paciente</th>
+              <th class="text-left">Cirugía</th>
+              <th class="text-left">Cirujano</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center">Progreso</th>
+              <th class="text-center">Días</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="patientsTableBody">
+            <!-- Filled by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="emptyState" class="empty-state hidden">
+        <i class="bi bi-search"></i>
+        <p class="text-lg font-medium mt-2">No se encontraron pacientes</p>
+        <p class="text-sm mt-1">Probá ajustando los filtros de búsqueda</p>
+      </div>
+    </div>
+
+    <!-- ====== TAB: PENDIENTES ====== -->
+    <div id="pendientesTab" class="hidden">
+      <div class="mb-4">
+        <p class="text-hu-gray text-sm">Ítems enviados por pacientes que requieren tu revisión. Ordenados por urgencia (fecha de cirugía más próxima primero).</p>
+      </div>
+      <div id="pendientesContainer" class="space-y-3">
+        <!-- Filled by JS -->
+      </div>
+      <div id="emptyPendientes" class="empty-state hidden">
+        <i class="bi bi-check-circle"></i>
+        <p class="text-lg font-medium mt-2">¡Todo revisado!</p>
+        <p class="text-sm mt-1">No hay ítems pendientes de revisión en este momento</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ====== MODAL: DETALLE DEL PACIENTE ====== -->
+  <div id="patientModal" class="fixed inset-0 z-[100] hidden">
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" id="modalBackdrop"></div>
+    
+    <!-- Modal Content -->
+    <div class="absolute inset-y-0 right-0 w-full max-w-2xl bg-white shadow-2xl overflow-y-auto transform translate-x-full transition-transform duration-300 ease-out" id="modalPanel">
+      
+      <!-- Modal Header -->
+      <div class="sticky top-0 z-10 bg-gradient-to-r from-hu-blue-dark to-hu-blue px-6 py-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+              <i class="bi bi-person-fill text-hu-gold text-lg"></i>
+            </div>
+            <div>
+              <h2 class="text-white font-semibold text-lg" id="modalPatientName">—</h2>
+              <p class="text-white/50 text-xs" id="modalPatientInfo">—</p>
+            </div>
+          </div>
+          <button id="closeModal" class="text-white/50 hover:text-white transition-colors p-2 rounded-lg hover:bg-white/10">
+            <i class="bi bi-x-lg text-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 space-y-6" id="modalBody">
+        <!-- Filled by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== MODAL: NUEVA CIRUGÍA ====== -->
+  <div id="newSurgeryModal" class="fixed inset-0 z-[100] hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" id="newSurgeryBackdrop"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg transform scale-95 opacity-0 transition-all duration-300" id="newSurgeryPanel">
+        
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-hu-blue-dark to-hu-blue rounded-t-2xl px-6 py-5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+                <i class="bi bi-plus-circle text-hu-gold text-lg"></i>
+              </div>
+              <h2 class="text-white font-semibold text-lg">Nueva Cirugía Programada</h2>
+            </div>
+            <button id="closeNewSurgery" class="text-white/50 hover:text-white transition-colors p-2 rounded-lg hover:bg-white/10">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Form -->
+        <form id="newSurgeryForm" class="p-6 space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Nombre</label>
+              <input type="text" id="newFirstName" class="filter-input w-full" required placeholder="Nombre">
+            </div>
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Apellido</label>
+              <input type="text" id="newLastName" class="filter-input w-full" required placeholder="Apellido">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">DNI</label>
+              <input type="text" id="newDni" class="filter-input w-full" required placeholder="XX.XXX.XXX">
+            </div>
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Teléfono</label>
+              <input type="text" id="newPhone" class="filter-input w-full" placeholder="261-XXXXXXX">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Obra Social</label>
+            <select id="newObraSocial" class="filter-input w-full" required>
+              <option value="">Seleccionar...</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Tipo de cirugía</label>
+            <input type="text" id="newSurgeryType" class="filter-input w-full" required placeholder="Ej: Colecistectomía">
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Fecha y hora</label>
+              <input type="datetime-local" id="newSurgeryDate" class="filter-input w-full" required>
+            </div>
+            <div>
+              <label class="block text-xs text-hu-gray font-medium mb-1">Cirujano</label>
+              <select id="newSurgeon" class="filter-input w-full" required>
+                <option value="">Seleccionar...</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Quirófano</label>
+            <input type="text" id="newOperatingRoom" class="filter-input w-full" placeholder="Ej: Quirófano 1">
+          </div>
+
+          <div class="h-px bg-gray-100 my-2"></div>
+
+          <div class="flex gap-3 justify-end">
+            <button type="button" id="cancelNewSurgery" class="btn-hu-outline">Cancelar</button>
+            <button type="submit" class="btn-hu-primary flex items-center gap-2">
+              <i class="bi bi-check-lg"></i>
+              Programar cirugía
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== MODAL: REPROGRAMAR CIRUGÍA ====== -->
+  <div id="rescheduleModal" class="fixed inset-0 z-[110] hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" id="rescheduleBackdrop"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4">
+      <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md transform scale-95 opacity-0 transition-all duration-300" id="reschedulePanel">
+        <div class="bg-gradient-to-r from-amber-600 to-amber-500 rounded-t-2xl px-6 py-5">
+          <div class="flex items-center gap-3">
+            <i class="bi bi-calendar-event text-white text-xl"></i>
+            <h2 class="text-white font-semibold text-lg">Reprogramar Cirugía</h2>
+          </div>
+        </div>
+        <form id="rescheduleForm" class="p-6 space-y-4">
+          <p class="text-sm text-hu-gray" id="rescheduleInfo">—</p>
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Nueva fecha y hora</label>
+            <input type="datetime-local" id="rescheduleDate" class="filter-input w-full" required>
+          </div>
+          <div>
+            <label class="block text-xs text-hu-gray font-medium mb-1">Motivo (opcional)</label>
+            <textarea id="rescheduleReason" class="filter-input w-full h-20 resize-none" placeholder="Motivo de la reprogramación..."></textarea>
+          </div>
+          <div class="flex gap-3 justify-end">
+            <button type="button" id="cancelReschedule" class="btn-hu-outline">Cancelar</button>
+            <button type="submit" class="btn-gold flex items-center gap-2 text-sm">
+              <i class="bi bi-check-lg"></i>
+              Confirmar nueva fecha
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-hu">
+    <div class="flex items-center gap-2">
+      <i class="bi bi-check-circle-fill" id="toastIcon"></i>
+      <span id="toastMessage">—</span>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>
